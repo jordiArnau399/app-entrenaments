@@ -39,6 +39,22 @@ describe('permisos equivalents a les polítiques RLS', () => {
     expect(canAccess(otherTrainer, 'update', 'exercise', { trainerId: 'trainer-1' })).toBe(false);
   });
 
+  it('la biblioteca de Ritme es llegeix, però només l’administrador l’escriu', () => {
+    const admin: Actor = { userId: 'admin-1', role: 'admin', trainerId: 'admin-1' };
+    const shared = { trainerId: 'admin-1', shared: true };
+    expect(canAccess(trainer, 'select', 'exercise', shared)).toBe(true);
+    expect(canAccess(client, 'select', 'exercise', shared)).toBe(true);
+    expect(canAccess(trainer, 'update', 'exercise', shared)).toBe(false);
+    expect(canAccess(admin, 'update', 'exercise', shared)).toBe(true);
+    expect(canAccess(trainer, 'insert', 'exercise_override', { trainerId: 'trainer-1' })).toBe(true);
+    expect(canAccess(otherTrainer, 'update', 'exercise_override', { trainerId: 'trainer-1' })).toBe(false);
+    expect(canAccess(client, 'select', 'client_equipment', { trainerId: 'trainer-1', clientId: 'client-1' })).toBe(true);
+    expect(canAccess(client, 'update', 'client_equipment', { trainerId: 'trainer-1', clientId: 'client-1' })).toBe(true);
+    expect(canAccess(client, 'update', 'client_equipment', { trainerId: 'trainer-2', clientId: 'client-1' })).toBe(false);
+    expect(canAccess(trainer, 'update', 'plan', { trainerId: 'trainer-1', clientId: 'client-1' })).toBe(true);
+    expect(canAccess(client, 'update', 'plan', { trainerId: 'trainer-1', clientId: 'client-1' })).toBe(false);
+  });
+
   it('només l’entrenador crea invitacions obertes, i un codi usat no es pot repetir', () => {
     expect(canAccess(trainer, 'insert', 'invite', { trainerId: 'trainer-1', clientId: null, usedAt: null })).toBe(true);
     expect(canAccess(trainer, 'insert', 'invite', { trainerId: 'trainer-2', clientId: null, usedAt: null })).toBe(false);

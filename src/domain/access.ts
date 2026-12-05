@@ -10,13 +10,14 @@ export type Actor = {
   trainerId: string;
 };
 
-export type AccessTable = 'profile' | 'invite' | 'exercise' | 'template' | 'plan' | 'session' | 'session_log';
+export type AccessTable = 'profile' | 'invite' | 'exercise' | 'template' | 'plan' | 'session' | 'session_log' | 'session_type' | 'exercise_override' | 'client_equipment';
 
 export type AccessRow = {
   ownerId?: string | null;
   trainerId?: string | null;
   clientId?: string | null;
   usedAt?: string | null;
+  shared?: boolean;
 };
 
 export type AccessAction = 'select' | 'insert' | 'update' | 'delete';
@@ -43,9 +44,21 @@ export function canAccess(actor: Actor, action: AccessAction, table: AccessTable
     return action === 'select' || action === 'update' || action === 'delete';
   }
 
-  if (table === 'exercise' || table === 'template') {
+  if (table === 'exercise') {
+    if (action === 'select') return seesLibrary || row.shared === true;
+    if (row.shared && actor.role !== 'admin') return false;
+    return ownTrainer;
+  }
+
+  if (table === 'template' || table === 'session_type' || table === 'exercise_override') {
     if (action === 'select') return seesLibrary;
     return ownTrainer;
+  }
+
+  if (table === 'client_equipment') {
+    if (action === 'select') return ownTrainer || row.clientId === actor.userId || actor.role === 'admin';
+    if (action === 'delete') return ownTrainer;
+    return (ownTrainer && row.clientId != null) || ownClient;
   }
 
   if (table === 'plan') {

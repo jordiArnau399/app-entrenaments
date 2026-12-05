@@ -79,6 +79,9 @@ export function supabaseAccountRemote(): RemoteStore {
         messages: [],
         notifications: [],
         invites: snapshot.invites,
+        sessionTypes: snapshot.sessionTypes ?? [],
+        exerciseOverrides: snapshot.exerciseOverrides ?? [],
+        clientEquipment: snapshot.clientEquipment ?? [],
       };
     },
     async push() {

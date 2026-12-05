@@ -19,7 +19,14 @@ import { CLIENT_MARTA, CLIENT_PAU, TEMPLATE_MIXED, TEMPLATE_STRENGTH, TRAINER_ID
 const FEELINGS: SessionFeeling[] = ['be', 'normal', 'molt_be', 'dur', 'be'];
 
 function strength(id: string, exerciseId: string, sets: number, reps: number, weightKg: number, sort: number): ExerciseTarget {
-  return { id, exerciseId, sortOrder: sort, notes: '', strength: { sets, reps, weightKg }, cardio: null };
+  return {
+    id,
+    exerciseId,
+    sortOrder: sort,
+    notes: '',
+    strength: { sets, reps, weightKg, restSec: 90, loadType: weightKg > 0 ? 'barbell' : 'bodyweight', tempo: sort === 0 ? '2-0-1-0' : undefined },
+    cardio: null,
+  };
 }
 
 function cardio(id: string, exerciseId: string, durationSec: number, distanceM: number, sort: number): ExerciseTarget {
@@ -33,8 +40,8 @@ function cardio(id: string, exerciseId: string, durationSec: number, distanceM: 
   };
 }
 
-function day(id: string, weekday: number, name: string, exercises: ExerciseTarget[]): PlanDay {
-  return { id, weekday, name, exercises };
+function day(id: string, weekday: number, name: string, exercises: ExerciseTarget[], sessionType = 'Força', location: 'gym' | 'home' = 'gym'): PlanDay {
+  return { id, weekday, name, exercises, sessionType, location };
 }
 
 function cloneItem(item: ExerciseTarget, id: string): ExerciseTarget {
@@ -120,6 +127,24 @@ export function buildSeed(now = new Date()): Snapshot {
     messages: [],
     notifications: [],
     invites: [],
+    sessionTypes: [],
+    exerciseOverrides: [],
+    clientEquipment: [
+      {
+        id: CLIENT_MARTA,
+        clientId: CLIENT_MARTA,
+        trainerId: TRAINER_ID,
+        items: ['bodyweight', 'mat', 'dumbbell', 'band'],
+        updatedAt: nowStamp,
+      },
+      {
+        id: CLIENT_PAU,
+        clientId: CLIENT_PAU,
+        trainerId: TRAINER_ID,
+        items: ['bodyweight', 'mat', 'dumbbell', 'kettlebell', 'bench'],
+        updatedAt: nowStamp,
+      },
+    ],
     settings: {
       offline: false,
       reminderTime: '08:00',
@@ -190,6 +215,8 @@ function buildExercises(stamp: string): Exercise[] {
       name: 'Esquat',
       type: 'strength',
       category: 'Cames',
+      equipment: ['barbell'],
+      measure: 'reps',
       description: "Peus a l'amplada de les espatlles. Baixa fins que la cuixa quedi paral·lela al terra i puja empenyent el terra.",
     },
     {
@@ -197,6 +224,8 @@ function buildExercises(stamp: string): Exercise[] {
       name: 'Press de banca',
       type: 'strength',
       category: 'Empenta',
+      equipment: ['barbell', 'bench'],
+      measure: 'reps',
       description: 'Estirat al banc, baixa la barra al pit i empeny fins a estendre els braços, amb els peus ferms a terra.',
     },
     {
@@ -204,6 +233,8 @@ function buildExercises(stamp: string): Exercise[] {
       name: 'Rem amb barra',
       type: 'strength',
       category: 'Estirada',
+      equipment: ['barbell'],
+      measure: 'reps',
       description: "Tronc lleugerament inclinat, tira la barra cap a l'abdomen i baixa controlant, sense arrodonir l'esquena.",
     },
     {
@@ -211,6 +242,8 @@ function buildExercises(stamp: string): Exercise[] {
       name: 'Pes mort',
       type: 'strength',
       category: 'Cadena posterior',
+      equipment: ['barbell'],
+      measure: 'reps',
       description: "Barra a prop de les cames. Empeny el terra i posa't dret amb l'esquena neutra.",
     },
     {
@@ -218,6 +251,8 @@ function buildExercises(stamp: string): Exercise[] {
       name: 'Press militar',
       type: 'strength',
       category: 'Empenta',
+      equipment: ['barbell'],
+      measure: 'reps',
       description: 'Dret, amb la barra a les espatlles. Empeny-la per sobre el cap i torna a baixar sense arquear el lumbar.',
     },
     {
@@ -225,13 +260,26 @@ function buildExercises(stamp: string): Exercise[] {
       name: 'Lunge',
       type: 'strength',
       category: 'Cames',
+      equipment: ['dumbbell'],
+      measure: 'reps',
       description: 'Fes una passa llarga i baixa el genoll del darrere a prop del terra. Alterna cames a cada repetició.',
+    },
+    {
+      id: 'ex_planxa',
+      name: 'Planxa',
+      type: 'strength',
+      category: 'Tronc',
+      equipment: ['bodyweight', 'mat'],
+      measure: 'time',
+      description: 'Colzes sota les espatlles i cos recte. Aguanta el temps sense deixar caure el maluc.',
     },
     {
       id: 'ex_correr',
       name: 'Córrer',
       type: 'cardio',
       category: 'Resistència',
+      equipment: ['bodyweight'],
+      measure: 'time',
       description: 'Ritme continu. Anota el temps i la distància. El ritme es calcula sol.',
     },
     {
@@ -239,6 +287,8 @@ function buildExercises(stamp: string): Exercise[] {
       name: 'Bicicleta',
       type: 'cardio',
       category: 'Resistència',
+      equipment: ['machine'],
+      measure: 'time',
       description: "Cadència constant. Si ets al gimnàs, la distància pot ser l'estimació de la màquina.",
     },
   ];
@@ -276,9 +326,9 @@ function buildTemplates(stamp: string): Template[] {
     createdAt: stamp,
     updatedAt: stamp,
     days: [
-      day('td_a', 0, 'Força A', forcaA),
-      day('td_b', 2, 'Força B', forcaB),
-      day('td_c', 4, 'Força C', forcaC),
+      day('td_a', 0, 'Força A', forcaA, 'Peses', 'gym'),
+      day('td_b', 2, 'Força B', forcaB, 'Força', 'gym'),
+      day('td_c', 4, 'Força C', forcaC, 'Força', 'home'),
     ],
   };
   const mixed: Template = {
@@ -289,11 +339,11 @@ function buildTemplates(stamp: string): Template[] {
     createdAt: stamp,
     updatedAt: stamp,
     days: [
-      day('td_m_a', 0, 'Força A', forcaA.map((item, index) => cloneItem(item, `tm_a${index}`))),
-      day('td_m_run', 1, 'Cardio · cursa', [cardio('tm_run', 'ex_correr', 30 * 60, 5000, 0)]),
-      day('td_m_b', 2, 'Força B', forcaB.map((item, index) => cloneItem(item, `tm_b${index}`))),
-      day('td_m_bike', 3, 'Cardio · bicicleta', [cardio('tm_bike', 'ex_bici', 40 * 60, 15000, 0)]),
-      day('td_m_c', 4, 'Força C', forcaC.map((item, index) => cloneItem(item, `tm_c${index}`))),
+      day('td_m_a', 0, 'Força A', forcaA.map((item, index) => cloneItem(item, `tm_a${index}`)), 'Peses', 'gym'),
+      day('td_m_run', 1, 'Cardio · cursa', [cardio('tm_run', 'ex_correr', 30 * 60, 5000, 0)], 'Cardio', 'home'),
+      day('td_m_b', 2, 'Força B', forcaB.map((item, index) => cloneItem(item, `tm_b${index}`)), 'Força', 'gym'),
+      day('td_m_bike', 3, 'Cardio · bicicleta', [cardio('tm_bike', 'ex_bici', 40 * 60, 15000, 0)], 'Cardio', 'gym'),
+      day('td_m_c', 4, 'Força C', forcaC.map((item, index) => cloneItem(item, `tm_c${index}`)), 'Mobilitat', 'home'),
     ],
   };
   return [base, mixed];

@@ -22,6 +22,9 @@ export type CloudBundle = {
   plans: AssignedPlan[];
   sessions: PlannedSession[];
   logs: SessionLog[];
+  sessionTypes?: import('./types').SessionTypeDef[];
+  exerciseOverrides?: import('./types').ExerciseOverride[];
+  clientEquipment?: import('./types').ClientEquipment[];
 };
 
 export function blankSnapshot(deviceId: string): Snapshot {
@@ -36,6 +39,9 @@ export function blankSnapshot(deviceId: string): Snapshot {
     messages: [],
     notifications: [],
     invites: [],
+    sessionTypes: [],
+    exerciseOverrides: [],
+    clientEquipment: [],
     settings: {
       offline: false,
       reminderTime: '08:00',
@@ -71,6 +77,9 @@ export function snapshotFromCloud(bundle: CloudBundle, userId: string, deviceId:
     messages: [],
     notifications: [],
     invites: me.role === 'client' ? [] : bundle.invites,
+    sessionTypes: bundle.sessionTypes ?? [],
+    exerciseOverrides: bundle.exerciseOverrides ?? [],
+    clientEquipment: bundle.clientEquipment ?? [],
     settings: {
       offline: previous?.offline ?? false,
       reminderTime: previous?.reminderTime ?? '08:00',
@@ -127,5 +136,8 @@ export function collectionsOf(snapshot: Snapshot): DataCollections {
     messages: snapshot.messages,
     notifications: snapshot.notifications,
     invites: snapshot.invites ?? [],
+    sessionTypes: snapshot.sessionTypes ?? [],
+    exerciseOverrides: snapshot.exerciseOverrides ?? [],
+    clientEquipment: snapshot.clientEquipment ?? [],
   };
 }

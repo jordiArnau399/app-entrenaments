@@ -11,7 +11,10 @@ export type SyncEntity =
   | 'invite'
   | 'message'
   | 'notification'
-  | 'profile';
+  | 'profile'
+  | 'session_type'
+  | 'exercise_override'
+  | 'client_equipment';
 
 export type SyncOp = {
   id: string;
@@ -196,6 +199,9 @@ export function mergeSnapshots(local: Snapshot, remote: DataCollections | null):
     sessions: mergeSessions(local.sessions, remote.sessions),
     logs: mergeLogs(local.logs, remote.logs),
     invites: latestByUpdatedAt(local.invites ?? [], remote.invites ?? []),
+    sessionTypes: latestByUpdatedAt(local.sessionTypes ?? [], remote.sessionTypes ?? []),
+    exerciseOverrides: latestByUpdatedAt(local.exerciseOverrides ?? [], remote.exerciseOverrides ?? []),
+    clientEquipment: latestByUpdatedAt(local.clientEquipment ?? [], remote.clientEquipment ?? []),
     messages: latestByUpdatedAt(local.messages, remote.messages),
     notifications: latestById(local.notifications, remote.notifications),
   };
@@ -216,6 +222,9 @@ const DELETE_COLLECTION: Partial<Record<SyncEntity, keyof DataCollections>> = {
   session: 'sessions',
   session_log: 'logs',
   invite: 'invites',
+  session_type: 'sessionTypes',
+  exercise_override: 'exerciseOverrides',
+  client_equipment: 'clientEquipment',
   message: 'messages',
   notification: 'notifications',
 };
@@ -231,6 +240,9 @@ export function applyPendingDeletes(snapshot: Snapshot, queue: SyncOp[]): Snapsh
     sessions: snapshot.sessions.slice(),
     logs: snapshot.logs.slice(),
     invites: (snapshot.invites ?? []).slice(),
+    sessionTypes: (snapshot.sessionTypes ?? []).slice(),
+    exerciseOverrides: (snapshot.exerciseOverrides ?? []).slice(),
+    clientEquipment: (snapshot.clientEquipment ?? []).slice(),
     messages: snapshot.messages.slice(),
     notifications: snapshot.notifications.slice(),
   };
@@ -254,6 +266,9 @@ export function toCollections(snapshot: Snapshot): DataCollections {
     sessions: snapshot.sessions,
     logs: snapshot.logs,
     invites: snapshot.invites ?? [],
+    sessionTypes: snapshot.sessionTypes ?? [],
+    exerciseOverrides: snapshot.exerciseOverrides ?? [],
+    clientEquipment: snapshot.clientEquipment ?? [],
     messages: snapshot.messages,
     notifications: snapshot.notifications,
   };

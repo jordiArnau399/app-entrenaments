@@ -9,6 +9,7 @@ export type CloudRow = {
   client_id?: string | null;
   updated_at: string;
   version?: number;
+  shared?: boolean;
   payload: unknown;
 };
 
@@ -17,7 +18,10 @@ function stamped<T extends { version?: number }>(row: CloudRow, item: T): CloudR
 }
 
 export function exerciseToRow(exercise: Exercise): CloudRow {
-  return stamped({ id: exercise.id, trainer_id: exercise.trainerId, updated_at: exercise.updatedAt, payload: exercise }, exercise);
+  return stamped(
+    { id: exercise.id, trainer_id: exercise.trainerId, updated_at: exercise.updatedAt, shared: exercise.shared === true, payload: exercise },
+    exercise,
+  );
 }
 
 export function templateToRow(template: Template): CloudRow {
@@ -34,6 +38,18 @@ export function sessionToRow(session: PlannedSession): CloudRow {
 
 export function logToRow(log: SessionLog): CloudRow {
   return stamped({ id: log.id, trainer_id: log.trainerId, client_id: log.clientId, updated_at: log.updatedAt, payload: log }, log);
+}
+
+export function sessionTypeToRow(item: import('../domain/types').SessionTypeDef): CloudRow {
+  return stamped({ id: item.id, trainer_id: item.trainerId, updated_at: item.updatedAt, payload: item }, item);
+}
+
+export function overrideToRow(item: import('../domain/types').ExerciseOverride): CloudRow {
+  return stamped({ id: item.id, trainer_id: item.trainerId, updated_at: item.updatedAt, payload: item }, item);
+}
+
+export function equipmentToRow(item: import('../domain/types').ClientEquipment): CloudRow {
+  return stamped({ id: item.id, trainer_id: item.trainerId, client_id: item.clientId, updated_at: item.updatedAt, payload: item }, item);
 }
 
 export function inviteToRow(invite: Invite): Record<string, unknown> {
@@ -53,7 +69,14 @@ export function inviteToRow(invite: Invite): Record<string, unknown> {
 
 export function readExercise(row: CloudRow): Exercise {
   const payload = row.payload as Exercise;
-  return { ...payload, id: row.id, trainerId: row.trainer_id, updatedAt: row.updated_at, version: row.version ?? payload.version };
+  return {
+    ...payload,
+    id: row.id,
+    trainerId: row.trainer_id,
+    updatedAt: row.updated_at,
+    version: row.version ?? payload.version,
+    shared: row.shared ?? payload.shared,
+  };
 }
 
 export function readTemplate(row: CloudRow): Template {
@@ -73,6 +96,21 @@ export function readSession(row: CloudRow): PlannedSession {
 
 export function readLog(row: CloudRow): SessionLog {
   const payload = row.payload as SessionLog;
+  return { ...payload, id: row.id, trainerId: row.trainer_id, clientId: row.client_id ?? payload.clientId, updatedAt: row.updated_at, version: row.version ?? payload.version };
+}
+
+export function readSessionType(row: CloudRow): import('../domain/types').SessionTypeDef {
+  const payload = row.payload as import('../domain/types').SessionTypeDef;
+  return { ...payload, id: row.id, trainerId: row.trainer_id, updatedAt: row.updated_at, version: row.version ?? payload.version };
+}
+
+export function readOverride(row: CloudRow): import('../domain/types').ExerciseOverride {
+  const payload = row.payload as import('../domain/types').ExerciseOverride;
+  return { ...payload, id: row.id, trainerId: row.trainer_id, updatedAt: row.updated_at, version: row.version ?? payload.version };
+}
+
+export function readEquipment(row: CloudRow): import('../domain/types').ClientEquipment {
+  const payload = row.payload as import('../domain/types').ClientEquipment;
   return { ...payload, id: row.id, trainerId: row.trainer_id, clientId: row.client_id ?? payload.clientId, updatedAt: row.updated_at, version: row.version ?? payload.version };
 }
 
@@ -102,13 +140,16 @@ export function readInvite(row: {
   };
 }
 
-const TABLE: Partial<Record<SyncOp['entity'], 'exercise' | 'template' | 'plan' | 'session' | 'session_log' | 'invite'>> = {
+const TABLE: Partial<Record<SyncOp['entity'], 'exercise' | 'template' | 'plan' | 'session' | 'session_log' | 'invite' | 'session_type' | 'exercise_override' | 'client_equipment'>> = {
   exercise: 'exercise',
   template: 'template',
   plan: 'plan',
   session: 'session',
   session_log: 'session_log',
   invite: 'invite',
+  session_type: 'session_type',
+  exercise_override: 'exercise_override',
+  client_equipment: 'client_equipment',
 };
 
 /**

@@ -3,16 +3,18 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { WEEKDAYS_SHORT } from '../../../src/domain/dates';
 import { createId } from '../../../src/domain/ids';
+import { plannedStrength } from '../../../src/domain/strength';
 import type { ExerciseTarget, Template } from '../../../src/domain/types';
 import { useApp, useSnapshot } from '../../../src/state/store';
 import { PageIntro, Screen } from '../../../src/ui/shell';
+import { DayTags, ExerciseChoices, StrengthTargetEditor } from '../../../src/ui/strengthPlan';
 import { colors } from '../../../src/ui/theme';
 import { Button, Card, Field, Pill, Stepper, T } from '../../../src/ui/ui';
 
 export default function TemplateEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const snapshot = useSnapshot();
-  const { saveTemplate } = useApp();
+  const { saveTemplate, saveSessionType } = useApp();
   const existing = snapshot.templates.find((template) => template.id === id);
   const initial = useMemo(() => existing ?? blankTemplate(), [existing]);
   const [draft, setDraft] = useState<Template>(initial);
@@ -66,6 +68,17 @@ export default function TemplateEditor() {
                 </Pressable>
               ))}
             </View>
+            <DayTags
+              sessionType={day.sessionType}
+              location={day.location}
+              extraTypes={(snapshot.sessionTypes ?? []).map((item) => item.name)}
+              onType={(sessionType) => updateDay(day.id, { sessionType })}
+              onLocation={(location) => updateDay(day.id, { location })}
+              onAdd={(name) => {
+                saveSessionType(name);
+                updateDay(day.id, { sessionType: name });
+              }}
+            />
             {day.exercises.map((item) => {
               const exercise = snapshot.exercises.find((entry) => entry.id === item.exerciseId);
               return (
@@ -83,11 +96,11 @@ export default function TemplateEditor() {
                     />
                   </View>
                   {item.strength ? (
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                      <Stepper label="Sèries" value={item.strength.sets} min={1} max={12} onChange={(sets) => updateItem(day.id, item.id, { strength: { ...item.strength!, sets } })} />
-                      <Stepper label="Reps" value={item.strength.reps} min={1} max={30} onChange={(reps) => updateItem(day.id, item.id, { strength: { ...item.strength!, reps } })} />
-                      <Stepper label="Pes" value={item.strength.weightKg} step={2.5} max={400} suffix="kg" onChange={(weightKg) => updateItem(day.id, item.id, { strength: { ...item.strength!, weightKg } })} />
-                    </View>
+                    <StrengthTargetEditor
+                      value={item.strength}
+                      timed={(exercise?.measure ?? 'reps') === 'time' || (item.strength.seconds ?? 0) > 0}
+                      onChange={(strength) => updateItem(day.id, item.id, { strength })}
+                    />
                   ) : null}
                   {item.cardio ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -117,27 +130,22 @@ export default function TemplateEditor() {
             })}
             <Button label="Afegeix un exercici" tone="secondary" onPress={() => setPicking(picking === day.id ? null : day.id)} />
             {picking === day.id ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {snapshot.exercises.map((exercise) => (
-                  <Pressable
-                    key={exercise.id}
-                    onPress={() => {
-                      const target: ExerciseTarget = {
-                        id: createId('item'),
-                        exerciseId: exercise.id,
-                        sortOrder: day.exercises.length,
-                        notes: '',
-                        strength: exercise.type === 'strength' ? { sets: 3, reps: 8, weightKg: 20 } : null,
-                        cardio: exercise.type === 'cardio' ? { durationSec: 20 * 60, distanceM: 3000, paceSecPerKm: 400 } : null,
-                      };
-                      updateDay(day.id, { exercises: [...day.exercises, target] });
-                      setPicking(null);
-                    }}
-                  >
-                    <Pill label={exercise.name} tone={exercise.type === 'cardio' ? 'cardio' : 'neutral'} />
-                  </Pressable>
-                ))}
-              </View>
+              <ExerciseChoices
+                location={day.location}
+                owned={null}
+                onPick={(exercise) => {
+                  const target: ExerciseTarget = {
+                    id: createId('item'),
+                    exerciseId: exercise.id,
+                    sortOrder: day.exercises.length,
+                    notes: '',
+                    strength: plannedStrength(exercise),
+                    cardio: exercise.type === 'cardio' ? { durationSec: 20 * 60, distanceM: 3000, paceSecPerKm: 400 } : null,
+                  };
+                  updateDay(day.id, { exercises: [...day.exercises, target] });
+                  setPicking(null);
+                }}
+              />
             ) : null}
             <Button
               label="Treu aquest dia"

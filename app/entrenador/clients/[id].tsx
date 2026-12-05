@@ -13,6 +13,7 @@ import { PageIntro, Screen, useWide } from '../../../src/ui/shell';
 import { ResultsPanel } from '../../../src/ui/results';
 import { colors } from '../../../src/ui/theme';
 import { PlanHistory } from '../../../src/ui/PlanHistory';
+import { DayTags, ExerciseChoices, HomeEquipment, StrengthTargetEditor } from '../../../src/ui/strengthPlan';
 import { Button, Card, Pill, Stepper, T } from '../../../src/ui/ui';
 
 export default function ClientFollowUp() {
@@ -77,7 +78,8 @@ export default function ClientFollowUp() {
       {tab === 'pla' ? (
         <View style={{ gap: 12 }}>
           <PlanHistory clientId={client.id} timeZone={clientZone} />
-          {report.activePlan ? <PlanEditor key={report.activePlan.updatedAt} planId={report.activePlan.id} days={report.activePlan.days} /> : null}
+          <HomeEquipment clientId={client.id} />
+          {report.activePlan ? <PlanEditor key={report.activePlan.updatedAt} planId={report.activePlan.id} clientId={client.id} days={report.activePlan.days} /> : null}
         </View>
       ) : null}
       {tab === 'seguiment' ? (
@@ -131,7 +133,7 @@ export default function ClientFollowUp() {
             </Card>
           </View>
           <View style={{ flex: 1, width: '100%' }}>
-            <ResultsPanel key={client.id} report={report} exercises={snapshot.exercises} />
+            <ResultsPanel key={client.id} report={report} exercises={snapshot.exercises} logs={snapshot.logs} sessions={snapshot.sessions} />
           </View>
         </View>
       ) : null}
@@ -154,9 +156,9 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function PlanEditor({ planId, days }: { planId: string; days: { id: string; weekday: number; name: string; exercises: ExerciseTarget[] }[] }) {
+function PlanEditor({ planId, days, clientId }: { planId: string; days: { id: string; weekday: number; name: string; sessionType?: string; location?: 'gym' | 'home'; exercises: ExerciseTarget[] }[]; clientId: string }) {
   const snapshot = useSnapshot();
-  const { addExerciseToPlan } = useApp();
+  const { addExerciseToPlan, updatePlanDay, saveSessionType } = useApp();
   const [adding, setAdding] = useState<string | null>(null);
   return (
     <View style={{ gap: 12 }}>
@@ -171,18 +173,27 @@ function PlanEditor({ planId, days }: { planId: string; days: { id: string; week
             <T variant="section">
               {capitalize(WEEKDAYS_CA[day.weekday])} · {day.name}
             </T>
+            <DayTags
+              sessionType={day.sessionType}
+              location={day.location}
+              extraTypes={(snapshot.sessionTypes ?? []).map((item) => item.name)}
+              onType={(sessionType) => updatePlanDay(planId, day.id, { sessionType })}
+              onLocation={(location) => updatePlanDay(planId, day.id, { location })}
+              onAdd={(name) => {
+                saveSessionType(name);
+                updatePlanDay(planId, day.id, { sessionType: name });
+              }}
+            />
             {day.exercises.map((item) => (
               <TargetRow key={item.id} planId={planId} item={item} />
             ))}
             <Button label="Afegeix un exercici" tone="secondary" onPress={() => setAdding(adding === day.id ? null : day.id)} />
             {adding === day.id ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {snapshot.exercises.map((exercise) => (
-                  <Pressable key={exercise.id} onPress={() => addExerciseToPlan(planId, day.id, exercise.id).then(() => setAdding(null))}>
-                    <Pill label={exercise.name} tone="neutral" />
-                  </Pressable>
-                ))}
-              </View>
+              <ExerciseChoices
+                location={day.location}
+                owned={(snapshot.clientEquipment ?? []).find((item) => item.clientId === clientId)?.items ?? []}
+                onPick={(exercise) => addExerciseToPlan(planId, day.id, exercise.id).then(() => setAdding(null))}
+              />
             ) : null}
           </Card>
         ))}
@@ -194,9 +205,7 @@ function TargetRow({ planId, item }: { planId: string; item: ExerciseTarget }) {
   const snapshot = useSnapshot();
   const { updatePlanExercise, removeExerciseFromPlan } = useApp();
   const exercise = snapshot.exercises.find((entry) => entry.id === item.exerciseId);
-  const [sets, setSets] = useState(item.strength?.sets ?? 3);
-  const [reps, setReps] = useState(item.strength?.reps ?? 8);
-  const [weight, setWeight] = useState(item.strength?.weightKg ?? 20);
+  const [strength, setStrength] = useState(item.strength ?? { sets: 3, reps: 8, weightKg: 20, restSec: 60, loadType: 'barbell' });
   const [minutes, setMinutes] = useState(Math.round((item.cardio?.durationSec ?? 1200) / 60));
   const [km, setKm] = useState(Math.round(((item.cardio?.distanceM ?? 0) / 1000) * 10) / 10);
   const save = () => {
@@ -208,18 +217,14 @@ function TargetRow({ planId, item }: { planId: string; item: ExerciseTarget }) {
       });
       return;
     }
-    updatePlanExercise(planId, item.id, { strength: { sets, reps, weightKg: weight } });
+    updatePlanExercise(planId, item.id, { strength });
   };
   return (
     <View style={{ gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line }}>
       <T style={{ fontWeight: '600' }}>{exercise?.name ?? 'Exercici'}</T>
       <T variant="small">Ara: {item.strength ? formatStrength(item.strength) : item.cardio ? formatCardio(item.cardio) : '—'}</T>
       {item.strength ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Stepper label="Sèries" value={sets} min={1} max={12} onChange={setSets} />
-          <Stepper label="Reps" value={reps} min={1} max={30} onChange={setReps} />
-          <Stepper label="Pes" value={weight} step={2.5} max={400} suffix="kg" onChange={setWeight} />
-        </View>
+        <StrengthTargetEditor value={strength} timed={(exercise?.measure ?? 'reps') === 'time' || (item.strength.seconds ?? 0) > 0} onChange={setStrength} />
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Stepper label="Minuts" value={minutes} min={1} max={180} onChange={setMinutes} />

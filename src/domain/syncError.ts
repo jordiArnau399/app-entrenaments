@@ -12,6 +12,9 @@ const TITLE: Record<SyncEntity, string> = {
   message: 'Missatge',
   notification: 'Avís',
   profile: 'Perfil',
+  session_type: 'Tipus de sessió',
+  exercise_override: 'Vídeo propi',
+  client_equipment: 'Material de casa',
 };
 
 /** El text que veu l'entrenador quan Supabase rebutja un element de la cua. */
@@ -46,7 +49,7 @@ export function syncProblems(queue: SyncOp[]): { id: string; title: string; deta
     .map((op) => ({ id: op.id, title: syncItemTitle(op), detail: op.lastError ?? '' }));
 }
 
-const ORDER: SyncEntity[] = ['invite', 'profile', 'exercise', 'template', 'plan', 'session', 'session_log', 'client', 'trainer', 'message', 'notification'];
+const ORDER: SyncEntity[] = ['invite', 'profile', 'exercise', 'exercise_override', 'session_type', 'template', 'plan', 'client_equipment', 'session', 'session_log', 'client', 'trainer', 'message', 'notification'];
 
 /** Plans i invitacions abans que les sessions, perquè un rebuig no deixi el pla enrere. */
 export function sortSyncOps<T extends Pick<SyncOp, 'entity' | 'createdAt'>>(ops: T[]): T[] {

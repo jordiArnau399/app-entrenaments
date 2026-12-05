@@ -34,7 +34,7 @@ Encara no tens projecte de Supabase. Fes això una vegada:
    - **Project URL** (sembla `https://abcd.supabase.co`)
    - **anon public** (una clau llarga, dins API Keys)
 4. Al menú esquerre, **SQL Editor** → **New query**. Obre el fitxer `supabase/migrations/20261121120000_accounts.sql` d'aquest projecte, copia'l tot, enganxa'l a l'editor i prem **Run**. Ha de dir que ha anat bé.
-5. Si encara no ho has fet, enganxa també `supabase/migrations/20261121150000_exercise_videos.sql` i `supabase/migrations/20261122120000_motor.sql`, cadascun en una consulta, en aquest ordre, i prem **Run**. El segon fa administrador el compte `jordiarnau@gmail.com`. Si aquest compte encara no existeix, el primer registre amb aquest correu el crea com a administrador sense codi. La resta d'entrenadors necessiten un codi.
+5. Si encara no ho has fet, enganxa també `supabase/migrations/20261121150000_exercise_videos.sql`, `supabase/migrations/20261122120000_motor.sql` i `supabase/migrations/20261205140000_forca.sql`, cadascun en una consulta, en aquest ordre, i prem **Run**. El del motor fa administrador el compte `jordiarnau@gmail.com`. Si aquest compte encara no existeix, el primer registre amb aquest correu el crea com a administrador sense codi. La resta d'entrenadors necessiten un codi. El de Força afegeix el tipus de sessió, el lloc i el material; s'ha d'executar després del motor.
 6. Al menú esquerre, **Authentication** → **Sign In / Providers** → **Email**. Desactiva **Confirm email** i desa. Si el deixes activat, cal obrir el correu abans de poder entrar.
 7. **Authentication** → **URL Configuration**.
    - **Site URL**: `https://jordiarnau399.github.io/app-entrenaments`
