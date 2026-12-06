@@ -44,7 +44,10 @@ export function paceSecPerKm(durationSec: number, distanceM: number): number | n
 }
 
 export function formatStrength(target: StrengthTarget): string {
-  return `${target.sets} × ${target.reps} · ${formatKg(target.weightKg)}`;
+  const work = target.seconds != null && target.seconds > 0 ? `${target.sets} × ${target.seconds} s` : `${target.sets} × ${target.reps}`;
+  const load = target.loadType === 'bodyweight' || target.weightKg <= 0 ? 'pes corporal' : formatKg(target.weightKg);
+  const extra = [target.restSec ? `descans ${target.restSec} s` : '', target.tempo ? `tempo ${target.tempo}` : ''].filter(Boolean);
+  return [work, load, ...extra].join(' · ');
 }
 
 export function formatCardio(target: CardioTarget): string {

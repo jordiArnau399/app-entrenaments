@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { todayIso, weekdayMonday0 } from '../domain/dates';
 import { buildSeed } from '../domain/seed';
 import { createSessionLog } from '../domain/sessionLog';
 import { pendingOps } from '../domain/sync';
@@ -474,6 +475,40 @@ describe('repositori i cua', () => {
     expect(await repo.flush()).toBe('synced');
     expect(repo.snapshot.sessions.find((item) => item.id === session!.id)?.status).toBe('done');
     expect(remote.data?.sessions.find((item) => item.id === session!.id)?.status).toBe('done');
+  });
+
+  it('un vídeo propi no reescriu l’exercici compartit de Ritme', async () => {
+    const storage = new MemoryStorage();
+    const seed = accountSeed();
+    const shared = seed.exercises[0];
+    shared.shared = true;
+    shared.trainerId = 'admin-1';
+    shared.videoUrl = 'https://youtu.be/ritmevideo1';
+    storage.snapshot = seed;
+    const repo = await Repository.load(storage, null);
+    await expect(repo.saveExercise({ ...shared, videoUrl: 'https://youtu.be/meuvideo01' })).rejects.toThrow(/administrador/);
+    expect(repo.snapshot.exercises.find((item) => item.id === shared.id)?.videoUrl).toBe('https://youtu.be/ritmevideo1');
+    await repo.saveExerciseOverride(shared.id, 'storage:exercise-videos/meu.mp4');
+    expect(repo.snapshot.exercises.find((item) => item.id === shared.id)?.videoUrl).toBe('https://youtu.be/ritmevideo1');
+    expect(repo.snapshot.exerciseOverrides?.some((item) => item.exerciseId === shared.id && item.videoUrl?.includes('meu.mp4'))).toBe(true);
+  });
+
+  it('el tipus i el lloc d’un dia arriben a les sessions pendents i no a les ja fetes', async () => {
+    const storage = new MemoryStorage();
+    const seed = accountSeed();
+    storage.snapshot = seed;
+    const repo = await Repository.load(storage, null);
+    const plan = repo.snapshot.plans[0];
+    const day = plan.days[0];
+    await repo.updatePlanDay(plan.id, day.id, { sessionType: 'Peses', location: 'home' });
+    const today = todayIso(new Date(), seed.clients.find((client) => client.id === plan.clientId)?.timezone ?? seed.settings.timezone);
+    const sameWeekday = repo.snapshot.sessions.filter((session) => session.planId === plan.id && weekdayMonday0(session.date) === day.weekday);
+    const upcoming = sameWeekday.filter((session) => session.date >= today);
+    const finished = sameWeekday.filter((session) => session.status === 'done');
+    expect(upcoming.length).toBeGreaterThan(0);
+    expect(upcoming.every((session) => session.status === 'pending' && session.location === 'home' && session.sessionType === 'Peses')).toBe(true);
+    expect(finished.length).toBeGreaterThan(0);
+    expect(finished.every((session) => session.location === 'gym')).toBe(true);
   });
 });
 

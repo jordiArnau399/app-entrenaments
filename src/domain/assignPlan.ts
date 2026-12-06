@@ -34,6 +34,8 @@ function copyDay(day: PlanDay, ids: IdFactory): PlanDay {
     id: ids.day(),
     weekday: day.weekday,
     name: day.name,
+    sessionType: day.sessionType,
+    location: day.location,
     exercises: day.exercises
       .slice()
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -87,6 +89,8 @@ export function sessionsForPlan(plan: AssignedPlan, nowIso: string, ids?: IdFact
       date,
       name: day.name,
       status: 'pending',
+      sessionType: day.sessionType,
+      location: day.location,
       updatedAt: nowIso,
       exercises: day.exercises.map((item, index) =>
         copyTarget(item, ids ? ids.sessionItem() : `sei_${plan.id}_${date}_${index}`, item.id),

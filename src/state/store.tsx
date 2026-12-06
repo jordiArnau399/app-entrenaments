@@ -22,6 +22,9 @@ type ExerciseInput = {
   category: string;
   description: string;
   imageUrl: string | null;
+  equipment?: string[];
+  measure?: 'reps' | 'time';
+  shared?: boolean;
   videoUrl: string | null;
 };
 
@@ -54,6 +57,10 @@ type AppApi = {
   resetDemo: () => Promise<void>;
   addClient: (name: string, email: string) => Promise<void>;
   saveExercise: (input: ExerciseInput) => Promise<void>;
+  saveExerciseOverride: (exerciseId: string, videoUrl: string | null) => Promise<void>;
+  saveClientEquipment: (clientId: string, items: string[]) => Promise<void>;
+  saveSessionType: (name: string) => Promise<string | undefined>;
+  updatePlanDay: (planId: string, dayId: string, patch: { name?: string; sessionType?: string; location?: 'gym' | 'home' }) => Promise<void>;
   deleteExercise: (id: string) => Promise<void>;
   saveTemplate: (draft: Template) => Promise<string | undefined>;
   assign: (input: { templateId: string; clientId: string; startDate: string; weeks: number }) => Promise<string | undefined>;
@@ -254,13 +261,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await syncNow();
       },
       resetDemo: () => run((repo) => repo.resetDemo()).then(() => undefined),
+      saveExercise: (input) => run((repo) => repo.saveExercise(input)).then(() => undefined),
       addClient: async (name, email) => {
         const code = await run((repo) => repo.addClient(name, email));
         if (repoRef.current?.snapshot.settings.mode === 'account' && code) {
           setNotice(`Codi d'invitació: ${code}. El client l'escriu en registrar-se.`);
         }
       },
-      saveExercise: (input) => run((repo) => repo.saveExercise(input)).then(() => undefined),
+      saveExerciseOverride: (exerciseId, videoUrl) => run((repo) => repo.saveExerciseOverride(exerciseId, videoUrl)).then(() => undefined),
+      saveClientEquipment: (clientId, items) => run((repo) => repo.saveClientEquipment(clientId, items)).then(() => undefined),
+      saveSessionType: (name) => run((repo) => repo.saveSessionType(name)),
+      updatePlanDay: (planId, dayId, patch) => run((repo) => repo.updatePlanDay(planId, dayId, patch)).then(() => undefined),
       deleteExercise: (id) => run((repo) => repo.deleteExercise(id)).then(() => undefined),
       saveTemplate: (draft) => run((repo) => repo.saveTemplate(draft)),
       assign: (input) => run((repo) => repo.assign(input)),

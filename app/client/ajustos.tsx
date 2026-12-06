@@ -5,6 +5,7 @@ import { useApp, useSnapshot } from '../../src/state/store';
 import { useLang } from '../../src/ui/language';
 import { PageIntro, Screen, syncCopy } from '../../src/ui/shell';
 import { colors } from '../../src/ui/theme';
+import { HomeEquipment } from '../../src/ui/strengthPlan';
 import { Button, Card, Field, Pill, T, Toggle } from '../../src/ui/ui';
 
 export default function SettingsScreen() {
@@ -17,6 +18,7 @@ export default function SettingsScreen() {
   return (
     <Screen narrow>
       <PageIntro title="Ajustos" detail="El pla i els registres es guarden primer al telèfon." />
+      {snapshot.settings.clientId ? <HomeEquipment clientId={snapshot.settings.clientId} /> : null}
       <Card style={{ gap: 8 }}>
         <T variant="label">Llengua</T>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

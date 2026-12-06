@@ -4,16 +4,19 @@ import { effectiveStatus } from '../../src/domain/compliance';
 import { capitalize, formatLongDate, todayIso } from '../../src/domain/dates';
 import { FEELING_LABEL, formatCardio, formatStrength } from '../../src/domain/format';
 import { logForSession, todayAgenda } from '../../src/domain/report';
+import { locationLabel, videoForExercise } from '../../src/domain/strength';
 import { useApp, useSnapshot } from '../../src/state/store';
 import { Screen, SyncLabel } from '../../src/ui/shell';
 import { colors } from '../../src/ui/theme';
 import { ExerciseVideo } from '../../src/ui/ExerciseVideo';
-import { useT } from '../../src/ui/language';
+import { useLang, useT } from '../../src/ui/language';
 import { Button, Card, ExerciseGlyph, T } from '../../src/ui/ui';
 
 export default function TodayScreen() {
   const snapshot = useSnapshot();
   const { skipSession, syncNow } = useApp();
+  const t = useT();
+  const lang = useLang();
   const clientId = snapshot.settings.clientId!;
   const client = snapshot.clients.find((item) => item.id === clientId);
   const today = todayIso(new Date(), client?.timezone ?? snapshot.settings.timezone);
@@ -50,7 +53,9 @@ export default function TodayScreen() {
           status={effectiveStatus(session.status, session.date, today)}
           feeling={logForSession(snapshot.logs, session.id)?.feeling}
           rpe={logForSession(snapshot.logs, session.id)?.rpe}
-          onStart={() => router.push(`/client/sessio/${session.id}`)}
+          onStart={() => router.push(session.exercises.some((item) => item.strength) ? `/client/forca/${session.id}` : `/client/sessio/${session.id}`)}
+          startLabel={session.exercises.some((item) => item.strength) ? `${session.sessionType || 'Força'} d'avui` : undefined}
+          tags={session.sessionType || session.location ? `${t(session.sessionType || 'Força')} · ${locationLabel(session.location, lang)}` : undefined}
           onSkip={() => skipSession(session.id)}
           exercises={session.exercises.map((item) => {
             const exercise = snapshot.exercises.find((entry) => entry.id === item.exerciseId);
@@ -59,7 +64,7 @@ export default function TodayScreen() {
               name: exercise?.name ?? 'Exercici',
               type: exercise?.type ?? (item.cardio ? 'cardio' : 'strength'),
               target: item.strength ? formatStrength(item.strength) : item.cardio ? formatCardio(item.cardio) : '—',
-              videoUrl: exercise?.videoUrl ?? null,
+              videoUrl: exercise ? videoForExercise(exercise, snapshot.exerciseOverrides ?? [], snapshot.settings.trainerId ?? session.trainerId) : null,
             };
           })}
         />
@@ -76,6 +81,8 @@ function TodayCard({
   rpe,
   onStart,
   onSkip,
+  startLabel,
+  tags,
 }: {
   name: string;
   status: 'pending' | 'done' | 'skipped';
@@ -84,12 +91,15 @@ function TodayCard({
   rpe?: number;
   onStart: () => void;
   onSkip: () => void;
+  startLabel?: string;
+  tags?: string;
 }) {
   const t = useT();
   return (
     <Card style={{ gap: 14, padding: 8 }}>
       <View style={{ paddingHorizontal: 8, paddingTop: 8, gap: 4 }}>
         <T variant="section">{name}</T>
+        {tags ? <T variant="small">{tags}</T> : null}
         <T color={colors.muted}>
           {exercises.length} {exercises.length === 1 ? 'exercici' : 'exercicis'}
           {status === 'done' && feeling && rpe ? ` · ${FEELING_LABEL[feeling]} · esforç ${rpe}` : ''}
@@ -117,7 +127,7 @@ function TodayCard({
           <T color={colors.good}>Sessió registrada.</T>
         ) : (
           <>
-            <Button label={status === 'skipped' ? t('Registrar-la igualment') : t('Comença la sessió')} onPress={onStart} />
+            <Button label={status === 'skipped' ? t('Registrar-la igualment') : t(startLabel ?? 'Comença la sessió')} onPress={onStart} />
             {status === 'pending' ? <Button label="Avui no puc" tone="ghost" onPress={onSkip} /> : null}
           </>
         )}

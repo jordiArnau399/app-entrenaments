@@ -1,5 +1,7 @@
 import { currentTrainerId } from '../domain/actor';
+import { todayIso, weekdayMonday0 } from '../domain/dates';
 import { addPlanExercise, assignTemplate, fillMissingPlanSessions, pauseOtherPlans, removePlanExercise, replaceClientPlan, updatePlanTarget } from '../domain/assignPlan';
+import { plannedStrength } from '../domain/strength';
 import { createId, createIdFactory } from '../domain/ids';
 import { completeSessionsFromLogs, createSessionLog, type LogDraftExercise } from '../domain/sessionLog';
 import { buildSeed } from '../domain/seed';
@@ -248,15 +250,21 @@ export class Repository {
     if (!trainerId) throw new Error('Entra com a entrenador');
     const existing = input.id ? this.snapshot.exercises.find((exercise) => exercise.id === input.id) : undefined;
     const id = existing?.id ?? createId('ex');
+    if (existing?.shared && this.snapshot.settings.role !== 'admin') {
+      throw new Error('La biblioteca de Ritme només la canvia l’administrador. Desa un vídeo teu sense tocar l’original.');
+    }
     const exercise: Exercise = {
       id,
-      trainerId,
+      trainerId: existing?.shared ? existing.trainerId : trainerId,
       name: input.name.trim(),
       type: input.type,
       category: input.category.trim() || 'General',
       description: input.description.trim(),
       imageUrl: input.imageUrl?.trim() ? input.imageUrl.trim() : null,
       videoUrl: input.videoUrl?.trim() ? input.videoUrl.trim() : null,
+      equipment: input.equipment ?? [],
+      measure: input.measure ?? 'reps',
+      shared: this.snapshot.settings.role === 'admin' ? input.shared === true : false,
       createdAt: existing?.createdAt ?? stamp,
       updatedAt: stamp,
     };
@@ -272,7 +280,103 @@ export class Repository {
     return id;
   }
 
+  async saveExerciseOverride(exerciseId: string, videoUrl: string | null): Promise<void> {
+    const trainerId = currentTrainerId(this.snapshot);
+    if (!trainerId) throw new Error('Entra com a entrenador');
+    const stamp = new Date().toISOString();
+    const existing = (this.snapshot.exerciseOverrides ?? []).find((item) => item.exerciseId === exerciseId && item.trainerId === trainerId);
+    const override = {
+      id: existing?.id ?? createId('ov'),
+      trainerId,
+      exerciseId,
+      videoUrl: videoUrl?.trim() ? videoUrl.trim() : null,
+      updatedAt: stamp,
+      version: existing?.version,
+    };
+    this.snapshot = {
+      ...this.snapshot,
+      exerciseOverrides: existing
+        ? (this.snapshot.exerciseOverrides ?? []).map((item) => (item.id === override.id ? override : item))
+        : [...(this.snapshot.exerciseOverrides ?? []), override],
+    };
+    this.touchQueue('exercise_override', override.id);
+    await this.persist();
+    await this.flush();
+  }
+
+  async saveClientEquipment(clientId: string, items: string[]): Promise<void> {
+    const trainerId = this.snapshot.settings.role === 'client' ? this.snapshot.settings.trainerId : currentTrainerId(this.snapshot);
+    if (!trainerId) throw new Error('No s’ha trobat l’entrenador');
+    const stamp = new Date().toISOString();
+    const existing = (this.snapshot.clientEquipment ?? []).find((item) => item.clientId === clientId);
+    const row = {
+      id: existing?.id ?? clientId,
+      clientId,
+      trainerId,
+      items,
+      updatedAt: stamp,
+      version: existing?.version,
+    };
+    this.snapshot = {
+      ...this.snapshot,
+      clientEquipment: existing
+        ? (this.snapshot.clientEquipment ?? []).map((item) => (item.clientId === clientId ? row : item))
+        : [...(this.snapshot.clientEquipment ?? []), row],
+    };
+    this.touchQueue('client_equipment', row.id);
+    await this.persist();
+    await this.flush();
+  }
+
+  async saveSessionType(name: string): Promise<string> {
+    const trainerId = currentTrainerId(this.snapshot);
+    if (!trainerId) throw new Error('Entra com a entrenador');
+    const clean = name.trim();
+    if (!clean) throw new Error('Escriu un nom');
+    const existing = (this.snapshot.sessionTypes ?? []).find((item) => item.trainerId === trainerId && item.name.toLowerCase() === clean.toLowerCase());
+    if (existing) return existing.id;
+    const stamp = new Date().toISOString();
+    const row = { id: createId('st'), trainerId, name: clean, updatedAt: stamp };
+    this.snapshot = { ...this.snapshot, sessionTypes: [...(this.snapshot.sessionTypes ?? []), row] };
+    this.touchQueue('session_type', row.id);
+    await this.persist();
+    await this.flush();
+    return row.id;
+  }
+
+  async updatePlanDay(planId: string, dayId: string, patch: { name?: string; sessionType?: string; location?: 'gym' | 'home' }): Promise<void> {
+    const plan = this.snapshot.plans.find((item) => item.id === planId);
+    if (!plan) throw new Error('No s’ha trobat el pla');
+    const day = plan.days.find((item) => item.id === dayId);
+    if (!day) throw new Error('Aquest dia no és al pla');
+    const stamp = new Date().toISOString();
+    const nextDay = { ...day, ...patch };
+    const days = plan.days.map((item) => (item.id === dayId ? nextDay : item));
+    const sessions = this.snapshot.sessions.map((session) => {
+      if (session.planId !== planId || session.status !== 'pending') return session;
+      const zone = this.snapshot.clients.find((item) => item.id === plan.clientId)?.timezone ?? this.snapshot.settings.timezone;
+      if (session.date < todayIso(new Date(), zone)) return session;
+      if (weekdayMonday0(session.date) !== day.weekday) return session;
+      return { ...session, name: nextDay.name, sessionType: nextDay.sessionType, location: nextDay.location, updatedAt: stamp };
+    });
+    this.snapshot = {
+      ...this.snapshot,
+      plans: this.snapshot.plans.map((item) => (item.id === planId ? { ...plan, days, updatedAt: stamp } : item)),
+      sessions,
+    };
+    this.touchQueue('plan', planId);
+    for (const session of sessions) {
+      if (session.updatedAt === stamp && session.planId === planId) this.touchQueue('session', session.id);
+    }
+    await this.persist();
+    await this.flush();
+  }
+
   async deleteExercise(id: string): Promise<void> {
+    const existing = this.snapshot.exercises.find((exercise) => exercise.id === id);
+    if (existing?.shared && this.snapshot.settings.role !== 'admin') {
+      throw new Error('La biblioteca de Ritme només la canvia l’administrador.');
+    }
     const used = this.snapshot.templates.some((template) =>
       template.days.some((day) => day.exercises.some((item) => item.exerciseId === id)),
     ) || this.snapshot.plans.some((plan) => plan.days.some((day) => day.exercises.some((item) => item.exerciseId === id)));
@@ -401,7 +505,7 @@ export class Repository {
       sessions: this.snapshot.sessions,
       dayId,
       exerciseId,
-      strength: exercise.type === 'strength' ? { sets: 3, reps: 8, weightKg: 20 } : null,
+      strength: plannedStrength(exercise),
       cardio: exercise.type === 'cardio' ? { durationSec: 20 * 60, distanceM: 3000, paceSecPerKm: 400 } : null,
       today: localToday(),
       nowIso: new Date().toISOString(),
@@ -615,6 +719,9 @@ export class Repository {
     take('plans', remote.plans);
     take('sessions', remote.sessions);
     take('session_logs', remote.logs);
+    take('session_types', remote.sessionTypes ?? []);
+    take('exercise_video_overrides', remote.exerciseOverrides ?? []);
+    take('client_equipment', remote.clientEquipment ?? []);
     this.snapshot = { ...this.snapshot, settings: { ...this.snapshot.settings, syncCursors: cursors } };
   }
 
@@ -651,11 +758,18 @@ export class Repository {
     if (!client) throw new Error('No s’ha trobat el client');
     if (!this.snapshot.trainers.some((item) => item.id === trainerId)) throw new Error('No s’ha trobat l’entrenador');
     const stamp = new Date().toISOString();
+    const equipment = (this.snapshot.clientEquipment ?? []).map((item) =>
+      item.clientId === clientId ? { ...item, trainerId, updatedAt: stamp } : item,
+    );
     this.snapshot = {
       ...this.snapshot,
       clients: this.snapshot.clients.map((item) => (item.id === clientId ? { ...item, trainerId, updatedAt: stamp } : item)),
+      clientEquipment: equipment,
     };
     this.touchQueue('profile', clientId);
+    for (const item of equipment) {
+      if (item.clientId === clientId) this.touchQueue('client_equipment', item.id);
+    }
     await this.persist();
     await this.flush();
   }

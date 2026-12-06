@@ -4,7 +4,13 @@ import type { Snapshot } from '../domain/types';
 import type { SyncOp } from '../domain/sync';
 import { freshAuth, supabaseConfig, type AuthSession } from './auth';
 import {
+  sessionTypeToRow,
+  overrideToRow,
+  equipmentToRow,
   exerciseToRow,
+  readSessionType,
+  readOverride,
+  readEquipment,
   inviteToRow,
   logToRow,
   cloudWriteMethod,
@@ -80,7 +86,7 @@ async function pullPages<T>(path: string, cursor?: string): Promise<T[]> {
 
 export async function pullCloud(cursors?: Record<string, string>, incremental = false): Promise<CloudBundle> {
   const cursor = (table: string) => (incremental ? cursors?.[table] : undefined);
-  const [profiles, invites, exercises, templates, plans, sessions, logs] = await Promise.all([
+  const [profiles, invites, exercises, templates, plans, sessions, logs, sessionTypes, overrides, equipment] = await Promise.all([
     pullPages<Record<string, string | null>>('profiles', cursor('profiles')),
     pullPages<InviteRow>('invites', cursor('invites')),
     pullPages<CloudRow>('exercises', cursor('exercises')),
@@ -88,6 +94,9 @@ export async function pullCloud(cursors?: Record<string, string>, incremental = 
     pullPages<CloudRow>('plans', cursor('plans')),
     pullPages<CloudRow>('sessions', cursor('sessions')),
     pullPages<CloudRow>('session_logs', cursor('session_logs')),
+    pullOptional<CloudRow>('session_types', cursor('session_types')),
+    pullOptional<CloudRow>('exercise_video_overrides', cursor('exercise_video_overrides')),
+    pullOptional<CloudRow>('client_equipment', cursor('client_equipment')),
   ]);
   return {
     profiles: (profiles ?? []).map(readProfile),
@@ -97,7 +106,20 @@ export async function pullCloud(cursors?: Record<string, string>, incremental = 
     plans: (plans ?? []).map(readPlan),
     sessions: (sessions ?? []).map(readSession),
     logs: (logs ?? []).map(readLog),
+    sessionTypes: (sessionTypes ?? []).map(readSessionType),
+    exerciseOverrides: (overrides ?? []).map(readOverride),
+    clientEquipment: (equipment ?? []).map(readEquipment),
   };
+}
+
+async function pullOptional<T>(path: string, cursor?: string): Promise<T[]> {
+  try {
+    return await pullPages<T>(path, cursor);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (/Could not find the table|schema cache|PGRST205|column/i.test(message)) return [];
+    throw error;
+  }
 }
 
 function readProfile(row: Record<string, string | null>): ProfileRecord {
@@ -123,6 +145,9 @@ const SQL_TABLE: Partial<Record<SyncOp['entity'], string>> = {
   session: 'sessions',
   session_log: 'session_logs',
   invite: 'invites',
+  session_type: 'session_types',
+  exercise_override: 'exercise_video_overrides',
+  client_equipment: 'client_equipment',
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -153,6 +178,7 @@ export async function pushCloud(snapshot: Snapshot, ops: SyncOp[]): Promise<void
       trainerId: String(row.trainer_id ?? ''),
       clientId: (row.client_id as string | null) ?? null,
       usedAt: (row.used_at as string | null) ?? null,
+      shared: row.shared === true,
     };
     if (!opIsAllowed(actor, op.entity, scope)) {
       throw new Error('new row violates row-level security policy');
@@ -212,6 +238,18 @@ function rowFor(snapshot: Snapshot, op: SyncOp): Record<string, unknown> | null 
   if (op.entity === 'session_log') {
     const item = snapshot.logs.find((entry) => entry.id === op.entityId);
     return item ? logToRow(item) : null;
+  }
+  if (op.entity === 'session_type') {
+    const item = (snapshot.sessionTypes ?? []).find((entry) => entry.id === op.entityId);
+    return item ? sessionTypeToRow(item) : null;
+  }
+  if (op.entity === 'exercise_override') {
+    const item = (snapshot.exerciseOverrides ?? []).find((entry) => entry.id === op.entityId);
+    return item ? overrideToRow(item) : null;
+  }
+  if (op.entity === 'client_equipment') {
+    const item = (snapshot.clientEquipment ?? []).find((entry) => entry.id === op.entityId);
+    return item ? equipmentToRow(item) : null;
   }
   if (op.entity === 'invite') {
     const item = (snapshot.invites ?? []).find((entry) => entry.id === op.entityId);

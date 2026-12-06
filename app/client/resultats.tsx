@@ -19,7 +19,7 @@ export default function ResultsScreen() {
   return (
     <Screen narrow>
       <PageIntro title="Resultats" detail={client ? `El progrés de ${client.name.split(' ')[0]}.` : undefined} />
-      <ResultsPanel key={clientId} report={report} exercises={snapshot.exercises} />
+      <ResultsPanel key={clientId} report={report} exercises={snapshot.exercises} logs={snapshot.logs} sessions={snapshot.sessions} />
     </Screen>
   );
 }

@@ -49,6 +49,12 @@ export type Exercise = {
   imageUrl: string | null;
   /** Fase 2: vídeo. El camp hi és; l'editor del MVP no el demana. */
   videoUrl: string | null;
+  /** Material necessari. Buit vol dir que es pot fer sense res. */
+  equipment?: string[];
+  /** reps o time. Els exercicis antics són de repeticions. */
+  measure?: 'reps' | 'time';
+  /** Biblioteca comuna de Ritme. Només l'administrador la modifica. */
+  shared?: boolean;
   version?: number;
   createdAt: string;
   updatedAt: string;
@@ -58,6 +64,13 @@ export type StrengthTarget = {
   sets: number;
   reps: number;
   weightKg: number;
+  /** Si l'exercici es mesura en temps, segons per sèrie. */
+  seconds?: number | null;
+  restSec?: number;
+  tempo?: string;
+  /** pes corporal, manuelles, gomes, kettlebell, barra, màquina… */
+  loadType?: string;
+  loadLabel?: string;
 };
 
 export type CardioTarget = {
@@ -83,6 +96,10 @@ export type PlanDay = {
   /** 0 dilluns … 6 diumenge */
   weekday: number;
   name: string;
+  /** Peses, Força, Cardio, Mobilitat, o un tipus propi de l'entrenador. */
+  sessionType?: string;
+  /** Gimnàs o casa. El filtre de material només s'aplica a casa. */
+  location?: 'gym' | 'home';
   exercises: ExerciseTarget[];
 };
 
@@ -121,6 +138,8 @@ export type PlannedSession = {
   date: string;
   name: string;
   status: SessionStatus;
+  sessionType?: string;
+  location?: 'gym' | 'home';
   exercises: ExerciseTarget[];
   version?: number;
   updatedAt: string;
@@ -129,6 +148,7 @@ export type PlannedSession = {
 export type SetLog = {
   weightKg: number;
   reps: number;
+  seconds?: number | null;
 };
 
 export type ExerciseLog = {
@@ -189,6 +209,32 @@ export type AppNotification = {
   read: boolean;
 };
 
+export type SessionTypeDef = {
+  id: string;
+  trainerId: string;
+  name: string;
+  updatedAt: string;
+  version?: number;
+};
+
+export type ExerciseOverride = {
+  id: string;
+  trainerId: string;
+  exerciseId: string;
+  videoUrl: string | null;
+  updatedAt: string;
+  version?: number;
+};
+
+export type ClientEquipment = {
+  id: string;
+  clientId: string;
+  trainerId: string;
+  items: string[];
+  updatedAt: string;
+  version?: number;
+};
+
 export type Invite = {
   id: string;
   trainerId: string;
@@ -230,6 +276,9 @@ export type DataCollections = {
   messages: Message[];
   notifications: AppNotification[];
   invites: Invite[];
+  sessionTypes?: SessionTypeDef[];
+  exerciseOverrides?: ExerciseOverride[];
+  clientEquipment?: ClientEquipment[];
 };
 
 export type Snapshot = DataCollections & {
