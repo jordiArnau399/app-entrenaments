@@ -90,6 +90,21 @@ const es: Record<string, string> = {
   'Sèries × reps × kg. En pes corporal, el total de repeticions o segons.': 'Series × reps × kg. En peso corporal, el total de repeticiones o segundos.',
   'Encara no hi ha sèries de força registrades.': 'Aún no hay series de fuerza registradas.',
   'No hi ha exercicis de força en aquesta sessió.': 'No hay ejercicios de fuerza en esta sesión.',
+  'He oblidat la contrasenya': 'He olvidado la contraseña',
+  "Si el correu existeix, t'hem enviat un enllaç": 'Si el correo existe, te hemos enviado un enlace',
+  'Escriu el correu del compte.': 'Escribe el correo de la cuenta.',
+  "Envia l'enllaç": 'Envía el enlace',
+  'Nova contrasenya': 'Nueva contraseña',
+  'Repeteix la contrasenya': 'Repite la contraseña',
+  'Canvia la contrasenya': 'Cambia la contraseña',
+  'La contrasenya ha de tenir almenys 6 caràcters': 'La contraseña debe tener al menos 6 caracteres',
+  'Les dues contrasenyes no coincideixen': 'Las dos contraseñas no coinciden',
+  'Contrasenya canviada': 'Contraseña cambiada',
+  "Obre l'enllaç del correu per triar-ne una de nova.": 'Abre el enlace del correo para elegir una nueva.',
+  "Aquest enllaç ha caducat. Demana'n un altre.": 'Este enlace ha caducado. Pide otro.',
+  "Obre l'enllaç al mateix navegador on has demanat el canvi, o demana'n un de nou.": 'Abre el enlace en el mismo navegador donde pediste el cambio, o pide uno nuevo.',
+  "Torna a l'entrada": 'Vuelve a entrar',
+  'Escriu-la dues vegades. Mínim 6 caràcters.': 'Escríbela dos veces. Mínimo 6 caracteres.',
 };
 
 const en: Record<string, string> = {
@@ -182,6 +197,21 @@ const en: Record<string, string> = {
   'Sèries × reps × kg. En pes corporal, el total de repeticions o segons.': 'Sets × reps × kg. For bodyweight, total reps or seconds.',
   'Encara no hi ha sèries de força registrades.': 'No strength sets logged yet.',
   'No hi ha exercicis de força en aquesta sessió.': 'There are no strength exercises in this session.',
+  'He oblidat la contrasenya': 'Forgot password',
+  "Si el correu existeix, t'hem enviat un enllaç": 'If that email exists, we have sent you a link',
+  'Escriu el correu del compte.': 'Enter the account email.',
+  "Envia l'enllaç": 'Send the link',
+  'Nova contrasenya': 'New password',
+  'Repeteix la contrasenya': 'Repeat the password',
+  'Canvia la contrasenya': 'Change password',
+  'La contrasenya ha de tenir almenys 6 caràcters': 'The password must be at least 6 characters',
+  'Les dues contrasenyes no coincideixen': 'The two passwords do not match',
+  'Contrasenya canviada': 'Password changed',
+  "Obre l'enllaç del correu per triar-ne una de nova.": 'Open the link in the email to choose a new one.',
+  "Aquest enllaç ha caducat. Demana'n un altre.": 'This link has expired. Ask for another one.',
+  "Obre l'enllaç al mateix navegador on has demanat el canvi, o demana'n un de nou.": 'Open the link in the same browser where you asked for the change, or ask for a new one.',
+  "Torna a l'entrada": 'Back to sign in',
+  'Escriu-la dues vegades. Mínim 6 caràcters.': 'Type it twice. At least 6 characters.',
 };
 
 export function deviceLanguage(): Lang {

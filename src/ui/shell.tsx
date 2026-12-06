@@ -124,10 +124,14 @@ export function TrainerSidebar() {
           </View>
         </View>
         <View style={{ gap: 4 }}>
-          {(snapshot?.settings.role === 'admin'
-            ? [...trainerNav, { href: '/entrenador/admin', label: 'Administració', active: (path: string) => path.startsWith('/entrenador/admin') }]
-            : trainerNav
-          ).map((item) => {
+          {[
+            ...(snapshot?.settings.role === 'admin'
+              ? [...trainerNav, { href: '/entrenador/admin', label: 'Administració', active: (path: string) => path.startsWith('/entrenador/admin') }]
+              : trainerNav),
+            ...(snapshot?.settings.mode === 'account'
+              ? [{ href: '/entrenador/compte', label: 'Canvia la contrasenya', active: (path: string) => path.startsWith('/entrenador/compte') }]
+              : []),
+          ].map((item) => {
             const active = item.active(path);
             return (
               <Pressable

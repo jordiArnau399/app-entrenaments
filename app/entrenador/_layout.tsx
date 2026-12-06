@@ -64,7 +64,7 @@ export default function TrainerLayout() {
         <BottomNav
           items={
             snapshot.settings.role === 'admin'
-              ? [...trainerNav, { href: '/entrenador/admin', label: 'Administració', active: (path) => path.startsWith('/entrenador/admin') }]
+              ? [...trainerNav, { href: '/entrenador/admin', label: 'Administració', active: (path: string) => path.startsWith('/entrenador/admin') }]
               : trainerNav
           }
         />
