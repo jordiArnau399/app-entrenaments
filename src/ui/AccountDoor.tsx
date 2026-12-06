@@ -1,15 +1,21 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CLIENT_SITE, TRAINER_SITE, type Door } from '../domain/entry';
+import { RESET_NOTICE, recoveryRedirectUrl } from '../domain/password';
+import { resetPasswordForEmail } from '../sync/auth';
 import { useApp } from '../state/store';
+import { useT } from './language';
 import { colors } from './theme';
 import { Button, Card, Field, Mark, Notice, T } from './ui';
 
 export function AccountForm({ audience }: { audience: Door }) {
   const { signIn, signUpAsTrainer, signUpAsClient, notice } = useApp();
-  const [screen, setScreen] = useState<'login' | 'signup'>('login');
+  const t = useT();
+  const [screen, setScreen] = useState<'login' | 'signup' | 'forgot'>('login');
+  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,10 +28,11 @@ export function AccountForm({ audience }: { audience: Door }) {
   return (
     <Card style={{ gap: 12 }}>
       <Notice message={notice} />
-      <T variant="section">{screen === 'login' ? 'Entra' : audience === 'trainer' ? 'Compte d’entrenador' : 'Compte de client'}</T>
+      <T variant="section">{screen === 'forgot' ? t('He oblidat la contrasenya') : screen === 'login' ? 'Entra' : audience === 'trainer' ? 'Compte d’entrenador' : 'Compte de client'}</T>
+      {screen === 'forgot' ? <T color={colors.muted}>{t('Escriu el correu del compte.')}</T> : null}
       {screen === 'signup' ? <Field label="Nom" value={name} onChangeText={setName} placeholder="El teu nom" /> : null}
       <Field label="Correu" value={email} onChangeText={setEmail} placeholder="tu@exemple.cat" keyboard="email-address" />
-      <Field label="Contrasenya" value={password} onChangeText={setPassword} placeholder="Mínim 6 caràcters" secure />
+      {screen === 'forgot' ? null : <Field label="Contrasenya" value={password} onChangeText={setPassword} placeholder="Mínim 6 caràcters" secure />}
       {screen === 'signup' ? <Field label="Codi d'invitació" value={code} onChangeText={setCode} placeholder="AB12CD" /> : null}
       {screen === 'signup' && audience === 'trainer' ? (
         <T variant="small" color={colors.muted}>Sense codi no es crea cap entrenador. El compte administrador es crea sol amb el seu correu.</T>
@@ -33,11 +40,31 @@ export function AccountForm({ audience }: { audience: Door }) {
       {screen === 'login' ? (
         <Button label="Entra" disabled={!email.trim() || password.length < 6} onPress={() => { signIn(email, password).then(go); }} />
       ) : null}
+      {screen === 'forgot' ? (
+        <Button
+          label={t("Envia l'enllaç")}
+          disabled={!email.trim() || sending}
+          onPress={() => {
+            setSending(true);
+            const redirectTo = recoveryRedirectUrl(window.location.origin, window.location.pathname);
+            resetPasswordForEmail(email, redirectTo).finally(() => {
+              setSending(false);
+              setSent(true);
+            });
+          }}
+        />
+      ) : null}
+      {screen === 'forgot' && sent ? <T color={colors.good}>{t(RESET_NOTICE)}</T> : null}
       {screen === 'signup' && audience === 'trainer' ? (
         <Button label="Crea el compte" disabled={!name.trim() || !email.trim() || password.length < 6} onPress={() => { signUpAsTrainer(name, email, password, code).then(go); }} />
       ) : null}
       {screen === 'signup' && audience === 'client' ? (
         <Button label="Crea el compte" disabled={!name.trim() || !email.trim() || password.length < 6 || code.trim().length < 6} onPress={() => { signUpAsClient(name, email, password, code).then(go); }} />
+      ) : null}
+      {screen === 'login' ? (
+        <Pressable accessibilityRole="link" onPress={() => { setSent(false); setScreen('forgot'); }}>
+          <T color={colors.accent}>{t('He oblidat la contrasenya')}</T>
+        </Pressable>
       ) : null}
       {screen === 'login' ? (
         <Button
@@ -46,7 +73,7 @@ export function AccountForm({ audience }: { audience: Door }) {
           onPress={() => setScreen('signup')}
         />
       ) : (
-        <Button label="Ja tinc compte" tone="ghost" onPress={() => setScreen('login')} />
+        <Button label="Ja tinc compte" tone="ghost" onPress={() => { setSent(false); setScreen('login'); }} />
       )}
     </Card>
   );

@@ -38,8 +38,9 @@ Encara no tens projecte de Supabase. Fes això una vegada:
 6. Al menú esquerre, **Authentication** → **Sign In / Providers** → **Email**. Desactiva **Confirm email** i desa. Si el deixes activat, cal obrir el correu abans de poder entrar.
 7. **Authentication** → **URL Configuration**.
    - **Site URL**: `https://jordiarnau399.github.io/app-entrenaments`
-   - **Redirect URLs**: afegeix `https://jordiarnau399.github.io/app-entrenaments/**`
+   - **Redirect URLs**: afegeix `https://jordiarnau399.github.io/app-entrenaments/**` i, a part, `https://jordiarnau399.github.io/app-entrenaments/nova-contrasenya`
    - Desa.
+   - A **Authentication** → **Emails**, comprova que el correu **Reset password** està activat. El correu surt dels servidors de Supabase. Si no arriba, mira el correu brossa i **Authentication** → **Logs**.
 8. A GitHub, obre el repositori **app-entrenaments** → **Settings** → **Secrets and variables** → **Actions**.
    - Pestanya **Variables** → **New repository variable**. Nom exacte: `EXPO_PUBLIC_SUPABASE_URL`. Valor: el Project URL.
    - Pestanya **Secrets** → **New repository secret**. Nom exacte: `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Valor: la clau anon public.

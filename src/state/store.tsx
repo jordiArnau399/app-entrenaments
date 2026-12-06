@@ -7,7 +7,7 @@ import { syncProblems as problemsOf } from '../domain/syncError';
 import type { ExerciseType, SessionFeeling, Snapshot, Template } from '../domain/types';
 import type { LogDraftExercise } from '../domain/sessionLog';
 import { configureNotifications, scheduleDailyReminder } from '../sync/notifications';
-import { signIn as authSignIn, signOutLocal, signUpClient, signUpTrainer, supabaseConfigured } from '../sync/auth';
+import { freshAuth, signIn as authSignIn, signOutLocal, signUpClient, signUpTrainer, supabaseConfigured } from '../sync/auth';
 import { pullCloud } from '../sync/cloud';
 import { connectRemote, supabaseAccountRemote } from '../sync/remote';
 import { FONT_CSS } from '../ui/fonts';
@@ -47,6 +47,7 @@ type AppApi = {
   moveClient: (clientId: string, trainerId: string) => Promise<void>;
   signUpAsClient: (name: string, email: string, password: string, code: string) => Promise<'trainer' | 'client' | 'admin' | undefined>;
   signOutAccount: () => Promise<void>;
+  continueSignedIn: () => Promise<'trainer' | 'client' | 'admin' | undefined>;
   enterTrainer: () => Promise<void>;
   enterClient: (clientId: string) => Promise<void>;
   leave: () => Promise<void>;
@@ -239,6 +240,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPersonStatus: (personId, status) => run((repo) => repo.setPersonStatus(personId, status)).then(() => undefined),
       moveClient: (clientId, trainerId) => run((repo) => repo.moveClient(clientId, trainerId)).then(() => undefined),
       signUpAsClient: (name, email, password, code) => enterAccount(() => signUpClient(name, email, password, code)),
+      continueSignedIn: () =>
+        enterAccount(async () => {
+          const session = await freshAuth();
+          if (!session) throw new Error('Aquest enllaç ha caducat. Demana\'n un altre.');
+          return session;
+        }),
       signOutAccount: async () => {
         signOutLocal();
         await run((repo) => repo.signOutAccount());

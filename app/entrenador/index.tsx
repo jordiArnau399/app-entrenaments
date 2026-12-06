@@ -7,10 +7,12 @@ import { currentUserName } from '../../src/domain/actor';
 import { useSnapshot } from '../../src/state/store';
 import { PageIntro, Screen } from '../../src/ui/shell';
 import { colors } from '../../src/ui/theme';
-import { Card, Pill, T } from '../../src/ui/ui';
+import { useT } from '../../src/ui/language';
+import { Button, Card, Pill, T } from '../../src/ui/ui';
 
 export default function TrainerHome() {
   const snapshot = useSnapshot();
+  const t = useT();
   const todayFor = (zone?: string | null) => todayIso(new Date(), zone ?? snapshot.settings.timezone);
   const reports = snapshot.clients.map((client) => ({
     client,
@@ -35,6 +37,9 @@ export default function TrainerHome() {
   return (
     <Screen>
       <PageIntro eyebrow={greeting(new Date(), snapshot.settings.timezone)} title={currentUserName(snapshot)} detail="Això és el que han fet els teus clients." />
+      {snapshot.settings.mode === 'account' ? (
+        <Button label={t('Canvia la contrasenya')} tone="secondary" onPress={() => router.push('/entrenador/compte')} />
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Metric value={String(snapshot.clients.length)} label="Clients actius" />
         <Metric value={`${weekAverage}%`} label="Compliment d'aquesta setmana" />

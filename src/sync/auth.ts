@@ -1,5 +1,6 @@
 import { deviceTimeZone } from '../domain/dates';
 import { deviceLanguage } from '../domain/i18n';
+import type { RecoveryLink } from '../domain/password';
 
 const KEY = 'ritme.auth';
 
@@ -166,4 +167,126 @@ export async function freshAuth(): Promise<AuthSession | null> {
 
 export function signOutLocal(): void {
   saveAuthSession(null);
+}
+
+const VERIFIER_KEY = 'ritme.pkce';
+
+function writeVerifier(value: string | null): void {
+  if (typeof localStorage !== 'undefined') {
+    if (value == null) localStorage.removeItem(VERIFIER_KEY);
+    else localStorage.setItem(VERIFIER_KEY, value);
+  }
+  if (value == null) memory.delete(VERIFIER_KEY);
+  else memory.set(VERIFIER_KEY, value);
+}
+
+function readVerifier(): string | null {
+  if (typeof localStorage !== 'undefined') return localStorage.getItem(VERIFIER_KEY);
+  return memory.get(VERIFIER_KEY) ?? null;
+}
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function randomVerifier(): string {
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj?.getRandomValues) return '';
+  const bytes = new Uint8Array(32);
+  cryptoObj.getRandomValues(bytes);
+  return base64Url(bytes);
+}
+
+async function codeChallenge(verifier: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return base64Url(new Uint8Array(digest));
+}
+
+function identityFromAccessToken(token: string): { userId: string; email: string } {
+  const payload = token.split('.')[1] ?? '';
+  const padded = payload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payload.length / 4) * 4, '=');
+  const json = JSON.parse(atob(padded)) as { sub?: string; email?: string };
+  if (!json.sub) throw new Error('Aquest enllaç ha caducat. Demana\'n un altre.');
+  return { userId: json.sub, email: json.email ?? '' };
+}
+
+/**
+ * El mateix que supabase.auth.resetPasswordForEmail.
+ * El servidor no ha de dir si el correu existeix, i aquí tampoc no es propaga cap error.
+ */
+export async function resetPasswordForEmail(email: string, redirectTo: string): Promise<void> {
+  const config = supabaseConfig();
+  const clean = email.trim();
+  if (!config || !clean) return;
+  try {
+    const verifier = randomVerifier();
+    const body: Record<string, string> = { email: clean };
+    if (verifier && globalThis.crypto?.subtle) {
+      body.code_challenge = await codeChallenge(verifier);
+      body.code_challenge_method = 's256';
+      writeVerifier(verifier);
+    }
+    await fetch(`${config.url}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+      method: 'POST',
+      headers: {
+        apikey: config.anonKey,
+        Authorization: `Bearer ${config.anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // La pantalla mostra sempre el mateix avís.
+  }
+}
+
+/** Obre la sessió que porta l'enllaç del correu: fragment, codi PKCE o token_hash. */
+export async function establishRecovery(link: RecoveryLink): Promise<void> {
+  if (link.kind === 'none') throw new Error('Obre l\'enllaç del correu per triar-ne una de nova.');
+  if (link.kind === 'tokens') {
+    const identity = identityFromAccessToken(link.accessToken);
+    saveAuthSession({
+      accessToken: link.accessToken,
+      refreshToken: link.refreshToken,
+      expiresAt: Date.now() + link.expiresIn * 1000,
+      userId: identity.userId,
+      email: identity.email,
+    });
+    return;
+  }
+  try {
+    if (link.kind === 'code') {
+      const verifier = readVerifier();
+      if (!verifier) throw new Error('Obre l\'enllaç al mateix navegador on has demanat el canvi, o demana\'n un de nou.');
+      await authFetch('/auth/v1/token?grant_type=pkce', { auth_code: link.code, code_verifier: verifier });
+      writeVerifier(null);
+      return;
+    }
+    await authFetch('/auth/v1/verify', { type: link.type || 'recovery', token_hash: link.tokenHash });
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : '';
+    if (message.startsWith('Obre l\'enllaç')) throw cause;
+    throw new Error('Aquest enllaç ha caducat. Demana\'n un altre.');
+  }
+}
+
+/** El mateix que supabase.auth.updateUser({ password }). */
+export async function updatePassword(password: string): Promise<void> {
+  const config = supabaseConfig();
+  if (!config) throw new Error('Supabase no està configurat');
+  const session = await freshAuth();
+  if (!session) throw new Error('Aquest enllaç ha caducat. Demana\'n un altre.');
+  const response = await fetch(`${config.url}/auth/v1/user`, {
+    method: 'PUT',
+    headers: {
+      apikey: config.anonKey,
+      Authorization: `Bearer ${session.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ password }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as TokenResponse;
+  if (!response.ok) throw new Error(authError(payload) || 'No s\'ha pogut canviar la contrasenya');
 }
